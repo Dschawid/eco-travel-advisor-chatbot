@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!--
+  frontend/agent.html — customer-service console
+
+  The advisor's side of the handover: escalated conversations queue on the left;
+  for the claimed one, the context packet (trip slots + full bot-phase
+  transcript) sits above the live chat so the advisor reads the history instead
+  of making the traveller start over. Polling: /conversations 3s, /messages 2s.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Eco-Travel Advisor — Support Console</title>
+<style>
+  :root {
+    --ink: #1d3a28; --ink-soft: #4a6354; --field: #f1f5ef; --paper: #fff;
+    --leaf: #2e7d4f; --line: #dde6da; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--field); color: var(--ink); }
+  /* Fixed rows + overflow:hidden pin each column to viewport height so inner
+     panels scroll on their own, instead of Full-History stretching the page. */
+  #layout { display: grid; grid-template-columns: 250px 1fr 340px; grid-template-rows: 100vh; height: 100vh; overflow: hidden; }
+  /* min-height:0 so the inner scroll containers actually scroll (grid/flex items
+     default to min-height:auto and would grow to fit content). */
+  #layout > * { min-height: 0; }
+
+  /* Queue sidebar */
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+  aside h1 { font-size: 1rem; margin: 0; padding: 1.1rem 1rem .9rem; border-bottom: 1px solid var(--line); }
+  #queue { overflow-y: auto; flex: 1; }
+  .qitem { padding: .8rem 1rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .qitem:hover, .qitem.selected { background: #e4ede1; }
+  .qitem .dest { font-weight: 600; font-size: .92rem; }
+  .qitem .meta { font-size: .78rem; color: var(--ink-soft); }
+  .badge { display: inline-block; font-size: .7rem; padding: .1rem .5rem; border-radius: 999px; color: #fff; }
+  .badge.waiting { background: var(--leaf); }
+  .badge.active  { background: var(--ink-soft); }
+  #empty { padding: 1rem; font-size: .85rem; color: var(--ink-soft); }
+
+  /* Main (live chat) panel */
+  main { display: flex; flex-direction: column; min-width: 0; }
+  #slotbar {
+    border-bottom: 1px solid var(--line); padding: .6rem 1rem; background: #fafcf9;
+    display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+  }
+  #slotbar:empty { display: none; }
+  .slot { background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: .2rem .65rem; font-size: .78rem; }
+
+  #chat { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .5rem; }
+  .msg { max-width: 75%; padding: .55rem .8rem; border-radius: var(--radius); font-size: .92rem; white-space: pre-wrap; }
+  .msg.user   { background: var(--paper); border: 1px solid var(--line); align-self: flex-start; }
+  .msg.agent  { background: var(--leaf); color: #fff; align-self: flex-end; }
+  .msg.system { background: transparent; color: var(--ink-soft); font-style: italic; align-self: center; font-size: .82rem; }
+
+  #bar { display: flex; gap: .5rem; padding: .8rem 1.25rem; border-top: 1px solid var(--line); }
+  #bar input { flex: 1; border: 1.5px solid #cfdccb; border-radius: 999px; padding: .55rem 1rem; font-size: .95rem; }
+  #bar input:focus-visible { outline: 2px solid var(--leaf); }
+  #bar button { border: none; border-radius: 999px; padding: .55rem 1.1rem; cursor: pointer; font-size: .9rem; }
+  #send-btn  { background: var(--leaf); color: #fff; }
+  #close-btn { background: transparent; border: 1.5px solid #cfdccb; color: var(--ink-soft); }
+  #bar button:disabled, #bar input:disabled { opacity: .45; cursor: not-allowed; }
+  #placeholder { margin: auto; color: var(--ink-soft); font-size: .95rem; }
+
+  /* Right-side full-history panel */
+  #history-panel { border-left: 1px solid var(--line); display: flex; flex-direction: column; background: #fafcf9; min-width: 0; }
+  #history-head {
+    padding: .8rem 1rem; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  }
+  #history-head h2 { font-size: .8rem; margin: 0; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }
+  .toggle { display: flex; align-items: center; gap: .35rem; font-size: .72rem; color: var(--ink-soft); cursor: pointer; user-select: none; }
+  #history-list { flex: 1; min-height: 0; overflow-y: auto; padding: .7rem .9rem; font-size: .82rem; }
+  .h-entry { margin: 0 0 .55rem; line-height: 1.4; }
+  .h-entry .role { font-weight: 600; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); display: block; }
+  .h-entry.h-user .role { color: var(--leaf); }
+  .h-entry.h-bot  { color: var(--ink); }
+  .h-entry.h-agent .role { color: var(--leaf); }
+  .h-entry.h-system { color: var(--ink-soft); font-style: italic; }
+  .h-buttons { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+  .h-buttons.hidden { display: none; }
+  .h-btn { background: #eef3ec; border: 1px dashed #b9ccb4; border-radius: 999px; padding: .12rem .5rem; font-size: .72rem; color: var(--ink-soft); }
+  .h-cards { font-size: .74rem; color: var(--ink-soft); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: .25rem .45rem; margin-top: .2rem; }
+</style>
+</head>
+<body>
+<div id="layout">
+  <aside>
+    <h1>🌿 Escalated travellers</h1>
+    <div id="queue" role="list" aria-label="Escalated conversations"></div>
+    <div id="empty">No escalations yet — refreshing every few seconds.</div>
+  </aside>
+
+  <main>
+    <div id="slotbar"></div>
+    <div id="chat" role="log" aria-live="polite">
+      <div id="placeholder">Select a conversation from the queue to begin.</div>
+    </div>
+    <div id="bar">
+      <input id="reply" placeholder="Reply as the human advisor…" disabled aria-label="Reply" />
+      <button id="send-btn" disabled>Send</button>
+      <button id="close-btn" disabled>Close session</button>
+    </div>
+  </main>
+
+  <div id="history-panel">
+    <div id="history-head">
+      <h2>Full history</h2>
+      <label class="toggle">
+        <input type="checkbox" id="debug-toggle" /> debug: show buttons
+      </label>
+    </div>
+    <div id="history-list">
+      <div style="color:var(--ink-soft);font-size:.8rem">The traveller's full conversation appears here once a chat is selected.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const RELAY = window.SUPPORT_URL || "http://localhost:5056";
+let current = null;   // conversation id being worked
+let cursor = -1;      // last message seq rendered
+let msgTimer = null;
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls; if (text) n.textContent = text;
+  return n;
+}
+
+// ---- queue ---------------------------------------------------------------
+async function refreshQueue() {
+  try {
+    const list = await (await fetch(`${RELAY}/conversations`)).json();
+    $("empty").style.display = list.length ? "none" : "block";
+    const q = $("queue"); q.innerHTML = "";
+    list.forEach((c) => {
+      const item = el("div", "qitem" + (c.id === current ? " selected" : ""));
+      item.setAttribute("role", "listitem");
+      item.appendChild(el("div", "dest", c.destination ? `→ ${c.destination}` : "Trip not yet specified"));
+      const meta = el("div", "meta");
+      const badge = el("span", "badge " + c.status, c.status);
+      meta.appendChild(badge);
+      meta.append(`  ·  ${new Date(c.created_at * 1000).toLocaleTimeString()}`);
+      item.appendChild(meta);
+      item.addEventListener("click", () => openConversation(c.id));
+      q.appendChild(item);
+    });
+  } catch (_) { /* transient poll failures stay silent */ }
+}
+setInterval(refreshQueue, 3000); refreshQueue();
+
+// ---- conversation --------------------------------------------------------
+let currentRich = [];   // rich transcript for the open conversation
+
+async function openConversation(cid) {
+  current = cid; cursor = -1;
+  $("chat").innerHTML = "";
+  ["reply", "send-btn", "close-btn"].forEach((id) => $(id).disabled = false);
+
+  // claim so other agents see it as taken
+  await fetch(`${RELAY}/conversations/${cid}/claim`, { method: "POST" });
+
+  const detail = await (await fetch(`${RELAY}/conversations/${cid}`)).json();
+
+  const slotbar = $("slotbar"); slotbar.innerHTML = "";
+  Object.entries(detail.slots || {}).forEach(([k, v]) => {
+    if (v) slotbar.appendChild(el("span", "slot", `${k.replace(/_/g, " ")}: ${v}`));
+  });
+
+  // prefer the rich client transcript; fall back to the action-server one
+  currentRich = (detail.rich_transcript && detail.rich_transcript.length)
+    ? detail.rich_transcript
+    : (detail.transcript || []).map((t) => ({ kind: t.who, text: t.text }));
+  renderHistory();
+
+  if (msgTimer) clearInterval(msgTimer);
+  msgTimer = setInterval(pollMessages, 2000);
+  pollMessages();
+  refreshQueue();
+}
+
+// render the history panel from currentRich; buttons-offered entries show only
+// when the debug toggle is on
+function renderHistory() {
+  const showButtons = $("debug-toggle").checked;
+  const list = $("history-list"); list.innerHTML = "";
+  if (!currentRich.length) {
+    list.innerHTML = '<div style="color:var(--ink-soft);font-size:.8rem">No history captured.</div>';
+    return;
+  }
+  currentRich.forEach((e) => {
+    if (e.kind === "buttons_offered") {
+      if (!showButtons) return;
+      const wrap = el("div", "h-entry");
+      wrap.appendChild(el("span", "role", "buttons offered"));
+      const bwrap = el("div", "h-buttons");
+      (e.buttons || []).forEach((b) =>
+        bwrap.appendChild(el("span", "h-btn", b.title + (b.payload ? `  ⟶ ${b.payload}` : ""))));
+      wrap.appendChild(bwrap);
+      list.appendChild(wrap);
+      return;
+    }
+    const roleMap = { user: "traveller", bot: "bot", agent: "advisor", system: "" };
+    const wrap = el("div", "h-entry h-" + (e.kind || "bot"));
+    if (roleMap[e.kind]) wrap.appendChild(el("span", "role", roleMap[e.kind]));
+    if (e.kind === "cards") {
+      wrap.appendChild(el("div", "h-cards", `[${e.card_type || "cards"}]`));
+    } else if (e.text) {
+      wrap.append(e.text);
+    }
+    list.appendChild(wrap);
+  });
+  list.scrollTop = list.scrollHeight;
+}
+
+document.getElementById("debug-toggle").addEventListener("change", renderHistory);
+
+async function pollMessages() {
+  if (!current) return;
+  try {
+    const data = await (await fetch(`${RELAY}/messages/${current}?since=${cursor}`)).json();
+    data.messages.forEach((m) => {
+      cursor = Math.max(cursor, m.seq);
+      $("chat").appendChild(el("div", "msg " + m.who, m.text));
+      // mirror live turns into the history panel too
+      currentRich.push({ kind: m.who, text: m.text });
+    });
+    if (data.messages.length) {
+      $("chat").scrollTop = $("chat").scrollHeight;
+      renderHistory();
+    }
+  } catch (_) {}
+}
+
+// ---- actions ---------------------------------------------------------------
+async function sendReply() {
+  const text = $("reply").value.trim();
+  if (!text || !current) return;
+  $("reply").value = "";
+  await fetch(`${RELAY}/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ conversation_id: current, who: "agent", text }),
+  });
+  pollMessages();
+}
+$("send-btn").addEventListener("click", sendReply);
+$("reply").addEventListener("keydown", (e) => { if (e.key === "Enter") sendReply(); });
+
+$("close-btn").addEventListener("click", async () => {
+  if (!current) return;
+  await fetch(`${RELAY}/conversations/${current}/close`, { method: "POST" });
+  pollMessages();
+  ["reply", "send-btn", "close-btn"].forEach((id) => $(id).disabled = true);
+  current = null; refreshQueue();
+});
+</script>
+</body>
+</html>

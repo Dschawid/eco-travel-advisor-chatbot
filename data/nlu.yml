@@ -1,0 +1,385 @@
+# 15–25 examples per intent: below ~12, test-nlu F1 dropped under the 0.85 target.
+# Mix of formal, casual and typo-laden phrasings on purpose.
+
+version: "3.1"
+
+nlu:
+  - intent: greet
+    examples: |
+      - hi
+      - hello
+      - hey there
+      - good morning
+      - good evening
+      - hiya
+      - hey, anyone there?
+      - hello eco advisor
+      - hi, I need help with a trip
+      - greetings
+      - yo
+      - heyy
+      - hello!!
+      - hi bot
+      - hey
+      - hi there
+      - hello there
+      - good afternoon
+      - morning
+      - howdy
+      - hey bot
+      - hello!
+
+  - intent: goodbye
+    examples: |
+      - bye
+      - goodbye
+      - see you later
+      - thanks, that's all
+      - that's everything, cheers
+      - I'm done, thanks
+      - catch you later
+      - bye bye
+      - ok bye
+      - thanks for the help, bye
+      - see ya
+      - talk later
+      - I'm off
+      - gotta go
+      - cheers, bye
+      - thanks, bye
+      - that's all for now
+      - have a good day
+
+  - intent: affirm
+    examples: |
+      - yes
+      - yep
+      - sure
+      - sounds good
+      - exactly
+      - that works
+      - correct
+      - yes please
+      - go ahead
+      - perfect, yes
+      - yeah
+      - absolutely
+      - ok do it
+      - sounds great
+      - definitely
+      - ok
+      - okay sure
+      - that's right
+      - please do
+      - works for me
+      - yes do that
+
+  - intent: deny
+    examples: |
+      - no
+      - nope
+      - not really
+      - no thanks
+      - I'd rather not
+      - that's not it
+      - definitely not
+      - no, something else
+      - nah
+      - no way
+      - cancel that
+      - skip it
+      - none of those
+      - no don't
+      - not now
+      - forget it
+      - I don't think so
+      - rather not
+      - no I'm good
+
+  - intent: plan_trip
+    examples: |
+      - I want to plan an eco-friendly trip
+      - help me plan a sustainable holiday
+      - I'd like to organise a green trip to [Lisbon](destination)
+      - plan a low carbon city break
+      - can you help me plan a trip from [Berlin](origin) to [Amsterdam](destination)?
+      - I'm planning a carbon-neutral business trip to [Copenhagen](destination)
+      - sustainable weekend getaway please
+      - I want to travel to [Barcelona](destination) in [July](travel_date) without flying
+      - eco tour in a rural area, can you help?
+      - plan me a trip to [Vienna](destination) for [under 500](budget) euros
+      - I need a green travel plan for [mid August](travel_date)
+      - organise an environmentally friendly trip
+      - let's plan a trip, I want it as [strict](sustainability_level)ly green as possible
+      - I want a [balanced](sustainability_level) eco trip to [Prague](destination)
+      - book me something sustainable to [Paris](destination)
+      - planning a holiday but I care about my footprint
+      - I wanna go to [Lisbon](destination) the green way
+      - help me put together a low-emission itinerary
+      - plan an eco trip to [Sydney](destination)
+      - sustainable holiday in [Tokyo](destination)
+      - green getaway to [New York](destination)
+
+  - intent: inform
+    examples: |
+      - [Amsterdam](destination)
+      - to [Lisbon](destination)
+      - I'm leaving from [Berlin](origin)
+      - from [Munich](origin)
+      - around [mid July](travel_date)
+      - [12-16 August](travel_date)
+      - sometime in [September](travel_date)
+      - my budget is [500-1500](budget)
+      - about [800 euros](budget)
+      - [under 500](budget)
+      - [over 1500](budget)
+      - I'd say [strict](sustainability_level)
+      - [balanced](sustainability_level) please
+      - [flexible](sustainability_level), price matters more
+      - next [weekend](travel_date)
+      - departing [Hamburg](origin) on the [3rd of July](travel_date)
+      - [Copenhagen](destination), [strict](sustainability_level) on emissions
+      - going to [Vienna](destination) from [Berlin](origin)
+      - [Sydney](destination)
+      - [Tokyo](destination)
+      - [New York](destination)
+      - I want to go to [Bangkok](destination)
+      - travelling to [Cape Town](destination)
+      - [Reykjavik](destination) please
+      - heading to [Marrakesh](destination)
+      - [Toronto](destination)
+      - [Cologne](destination)
+      - [Bonn](destination)
+      - going to [Stuttgart](destination)
+      - [Düsseldorf](destination)
+      - I'd like to visit [Brussels](destination)
+      - [Zurich](destination) please
+      - travelling to [Milan](destination)
+      - [Edinburgh](destination)
+
+  - intent: ask_carbon_footprint
+    examples: |
+      - what's the carbon footprint of flying to [Lisbon](destination)?
+      - how much CO2 does the [train](transport_mode) emit?
+      - compare emissions of [flight](transport_mode) vs [train](transport_mode)
+      - carbon footprint of my trip please
+      - how bad is [flying](transport_mode) for the environment?
+      - what are the emissions for [Berlin](origin) to [Amsterdam](destination)?
+      - show me the CO2 numbers
+      - how many kilos of carbon is the [bus](transport_mode)?
+      - whats the footprint of driving there
+      - emissions comparison please
+      - is the [ferry](transport_mode) greener than the [plane](transport_mode)?
+      - calculate my travel emissions
+      - what's the carbon footprint of my trip
+      - how much CO2 will I emit
+      - how many kilos of carbon for this journey
+      - what are the emissions per passenger
+      - give me the footprint in kg CO2e
+      - how much carbon does this trip produce
+
+  - intent: ask_eco_hotels
+    examples: |
+      - show me eco-friendly hotels in [Amsterdam](destination)
+      - sustainable accommodation in [Lisbon](destination)
+      - green hotels please
+      - where can I stay that's eco certified?
+      - any Green Key hotels in [Copenhagen](destination)?
+      - eco lodges near [Porto](destination)
+      - I need a certified sustainable hotel
+      - hotels with EU Ecolabel in [Vienna](destination)
+      - find me green places to stay
+      - environmentally friendly hostels in [Prague](destination)
+      - whats a good eco hotel there
+      - green accommodation recommendations
+      - eco friendly places to sleep
+      - certified green hotels near the centre
+      - book me a sustainable place to stay
+
+  - intent: ask_transport_options
+    examples: |
+      - how do I get there with low emissions?
+      - what are my green transport options?
+      - show me low carbon ways to travel to [Amsterdam](destination)
+      - train connections from [Berlin](origin) please
+      - public transport options at the destination
+      - can I take a night [train](transport_mode)?
+      - low emission routes to [Lisbon](destination)
+      - what's the greenest way to get from [Munich](origin) to [Vienna](destination)?
+      - bus or train, which works?
+      - transport comparison please
+      - what's the greenest way to travel
+      - compare train bus and flight
+      - how should I get around
+      - is the [train](transport_mode) better than flying
+      - show me the transport options
+      - which mode of transport is cleanest
+      - how do I travel there without a plane
+      - rail or coach to get there?
+      - what's the lowest carbon way to travel
+      - greenest mode of transport please
+      - compare ways of getting there
+      - can I go by [bus](transport_mode) instead of flying?
+      - list the travel modes by emissions
+      - how to reach the destination sustainably
+      - should I take the [train](transport_mode) or the [bus](transport_mode)?
+
+  - intent: ask_offset_programmes
+    examples: |
+      - how can I offset my flight?
+      - carbon offset options please
+      - tell me about offset programmes
+      - I want to compensate my emissions
+      - are carbon offsets legit?
+      - which offset projects do you recommend?
+      - offset the rest of my footprint
+      - can I pay to neutralise my CO2?
+      - how do I buy carbon credits
+      - where can I offset my carbon
+      - recommend a carbon offset project
+      - I'd like to compensate for my flight emissions
+      - show me verified offset schemes
+      - how much to offset my trip
+      - can I neutralise my travel emissions
+      - good offset programmes to support
+      - help me offset the carbon I can't avoid
+      - which carbon offset is trustworthy
+      - offset my remaining footprint please
+      - what offset registries do you use
+      - pay to balance out my emissions
+      - link me to a reputable offset scheme
+
+  - intent: ask_cultural_experiences
+    examples: |
+      - what local experiences support the community?
+      - cultural activities in [Lisbon](destination)
+      - community-based tourism options
+      - local workshops or tours in [Amsterdam](destination)?
+      - things to do that benefit locals
+      - authentic cultural experiences please
+      - any fair-trade tours in [Copenhagen](destination)?
+      - what can I do there that's not a tourist trap?
+      - show me community experiences
+      - what activities give back to locals
+      - recommend ethical things to do
+      - local craft workshops to join
+      - community tours run by residents
+      - cultural things to do that help the neighbourhood
+      - social enterprise experiences please
+      - where can I support local artisans
+      - meaningful experiences with locals
+      - responsible activities at my destination
+      - what experiences benefit the community
+      - find me a community-led tour
+      - things to do that aren't mass tourism
+      - any local food experiences run by residents?
+
+  - intent: request_human_advisor
+    examples: |
+      - I want to talk to a human
+      - connect me with a real travel advisor
+      - can a person help me with this?
+      - this is too complex, get me an expert
+      - human please
+      - I'd like a personalised consultation
+      - escalate to an advisor
+      - speak to a real agent
+      - can I talk to someone?
+      - transfer me to a human advisor
+      - put me through to a travel advisor
+      - I'd rather speak to a real person
+      - get me a human agent
+      - can you connect me to a consultant
+      - I need to speak with an advisor
+      - hand me over to a person
+      - let me chat with a human advisor
+      - connect me to customer service
+      - I want a real travel expert
+      - please escalate this to a human
+      - can a travel specialist help me
+      - talk to a live agent
+
+  - intent: share_location
+    examples: |
+      - I'm in [Berlin](origin)
+      - my location is [Hamburg](origin)
+      - I'm currently in [Munich](origin)
+      - use my GPS location
+      - here's my location
+      - locate me automatically
+      - I'm based in [Frankfurt](origin)
+      - detect my location please
+      - share my location
+      - use where I am right now
+      - find where I am
+      - I'm departing from [Hamburg](origin)
+      - here is where I am
+      - pin my location
+      - get my current city
+      - I'm located in [Munich](origin)
+
+  - intent: ask_sustainability_explainer
+    examples: |
+      - how do you calculate the carbon numbers?
+      - where does your emissions data come from?
+      - what does the green label mean?
+      - are these eco certifications real?
+      - how do I know this isn't greenwashing?
+      - explain your sustainability scoring
+      - what is a Green Key certification?
+      - how reliable are these figures?
+      - how is the eco score worked out
+      - what's your methodology for the carbon figures
+      - where do the emission factors come from
+      - how do you decide what's sustainable
+      - can I trust these green claims
+      - what does EU Ecolabel actually mean
+      - how accurate are your CO2 estimates
+      - explain how the ranking works
+      - is this data independently verified
+      - how do you avoid greenwashing
+      - what's behind the sustainability rating
+      - tell me how you score the options
+      - how do you know a hotel is really green
+
+  - intent: bot_challenge
+    examples: |
+      - are you a bot?
+      - am I talking to a human?
+      - are you real?
+      - is this an AI?
+      - who am I chatting with?
+      - are you a real person?
+      - are you a robot?
+      - is this a chatbot?
+      - am I speaking to a machine?
+      - are you human or AI?
+      - is there a person behind this?
+      - are you automated?
+
+  # common spellings -> canonical values, so the action server gets consistent slots
+  - synonym: Amsterdam
+    examples: |
+      - amsterdam
+      - amstradam
+      - AMS
+  - synonym: Lisbon
+    examples: |
+      - lisbon
+      - lisboa
+  - synonym: Copenhagen
+    examples: |
+      - copenhagen
+      - kobenhavn
+      - københavn
+      - CPH
+  - synonym: Berlin
+    examples: |
+      - berlin
+      - BER
+
+  # feature hint for RegexFeaturizer - not an extractor itself, just sharpens DIET on dates
+  - regex: travel_date
+    examples: |
+      - \d{1,2}[-–]\d{1,2}\s+\w+
+      - \d{1,2}(st|nd|rd|th)?\s+(of\s+)?\w+

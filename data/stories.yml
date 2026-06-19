@@ -1,0 +1,100 @@
+# One story per scenario from the brief (city break, rural eco-tour, business trip),
+# plus interruption/digression paths so TEDPolicy learns users jump around mid-form.
+
+version: "3.1"
+
+stories:
+  - story: happy path - full trip planning, short city break
+    steps:
+      - intent: greet
+      - action: utter_greet
+      - intent: plan_trip
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - active_loop: null
+      - action: action_rank_recommendations
+      - intent: affirm
+      - action: action_fetch_eco_hotels
+      - intent: goodbye
+      - action: utter_goodbye
+
+  - story: rural eco-tour with carbon comparison first
+    steps:
+      - intent: plan_trip
+        entities:
+          - destination: "Porto"
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - active_loop: null
+      - action: action_rank_recommendations
+      - intent: ask_carbon_footprint
+      - action: action_calculate_carbon
+      - intent: ask_cultural_experiences
+      - action: action_fetch_cultural_experiences
+      - intent: goodbye
+      - action: utter_goodbye
+
+  - story: carbon-neutral business trip ending in offsets
+    steps:
+      - intent: plan_trip
+        entities:
+          - destination: "Copenhagen"
+          - sustainability_level: "strict"
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - active_loop: null
+      - action: action_rank_recommendations
+      - intent: ask_offset_programmes
+      - action: action_fetch_offset_programmes
+      - intent: goodbye
+      - action: utter_goodbye
+
+  - story: user digresses mid-form to ask how scoring works
+    steps:
+      - intent: plan_trip
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - intent: ask_sustainability_explainer
+      - action: utter_sustainability_explainer
+      # back into the form after the digression so no collected slot is lost
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - active_loop: null
+      - action: action_rank_recommendations
+
+  - story: user requests human mid-planning
+    steps:
+      - intent: plan_trip
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - intent: request_human_advisor
+      - action: action_deactivate_loop
+      - active_loop: null
+      - action: action_human_handover
+      - action: utter_handover_confirmed
+
+  - story: carbon question straight away, then hotels
+    steps:
+      - intent: ask_carbon_footprint
+        entities:
+          - origin: "Berlin"
+          - destination: "Amsterdam"
+      - action: action_calculate_carbon
+      - intent: ask_eco_hotels
+      - action: action_fetch_eco_hotels
+
+  - story: location shared first, then planning
+    steps:
+      - intent: share_location
+      - action: action_detect_location
+      - intent: plan_trip
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+      - active_loop: null
+      - action: action_rank_recommendations

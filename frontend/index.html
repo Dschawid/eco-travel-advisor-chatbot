@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<!--
+  frontend/index.html — Eco-Travel Advisor chat interface (v2)
+
+  No rasa-webchat: its Socket.IO client doesn't work with Rasa 3.x's
+  python-socketio 5.x. Talks to the REST channel directly instead —
+  zero deps, runs from a local file, nginx, or an ngrok URL.
+
+  Three brief-mandated UI bits, all from real bot data: quick-reply buttons
+  (from the `buttons` array), traffic-light cards (green/amber/red, keyed on
+  `carbon_band` in the custom payloads), and a handover banner (the `handover`
+  payload, which also locks the composer).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Eco-Travel Advisor</title>
+<style>
+  /* Palette: fir ink, moss field, and the three carbon bands carrying all the
+     saturated colour — the data is the decoration. */
+  :root {
+    --ink: #1d3a28;
+    --ink-soft: #4a6354;
+    --field: #f1f5ef;
+    --paper: #ffffff;
+    --leaf: #2e7d4f;
+    --band-green: #2e7d4f;
+    --band-amber: #c98a1b;
+    --band-red: #b3402e;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--field);
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  #app {
+    width: min(680px, 100vw);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  header {
+    padding: 1.1rem 1.25rem .9rem;
+    border-bottom: 1px solid #dde6da;
+    background: var(--field);
+  }
+  header h1 { font-size: 1.15rem; margin: 0; letter-spacing: .01em; }
+  header p  { margin: .15rem 0 0; font-size: .82rem; color: var(--ink-soft); }
+  #dl-transcript {
+    margin-top: .5rem; border: 1px solid #cfdccb; background: var(--paper);
+    color: var(--ink-soft); border-radius: 999px; padding: .25rem .7rem;
+    font-size: .72rem; cursor: pointer;
+  }
+  #dl-transcript:hover { background: #e4ede1; }
+
+  #handover-banner {
+    display: none;
+    background: var(--ink);
+    color: #fff;
+    padding: .65rem 1rem;
+    font-size: .88rem;
+    text-align: center;
+  }
+  #handover-banner.active { display: block; }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+  }
+  .msg {
+    max-width: 82%;
+    padding: .6rem .85rem;
+    border-radius: var(--radius);
+    font-size: .93rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    animation: rise .18s ease-out;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .msg { animation: none; } }
+  .msg.bot  { background: var(--paper); border: 1px solid #e2eade; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg.user { background: var(--leaf); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+
+  .typing { color: var(--ink-soft); font-style: italic; font-size: .85rem; align-self: flex-start; }
+
+  /* Quick-reply chips, rendered from the bot's buttons array. */
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; align-self: flex-start; max-width: 90%; }
+  .chips button {
+    border: 1.5px solid var(--leaf);
+    background: var(--paper);
+    color: var(--leaf);
+    border-radius: 999px;
+    padding: .42rem .85rem;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .chips button:hover, .chips button:focus-visible { background: var(--leaf); color: #fff; outline: none; }
+  .date-input {
+    border: 1.5px solid var(--leaf); background: var(--paper); color: var(--ink);
+    border-radius: 999px; padding: .4rem .85rem; font-size: .85rem; font-family: inherit;
+  }
+  .date-input:focus-visible { outline: 2px solid var(--leaf); }
+
+  /* Traffic-light cards from custom payloads. */
+  .card-stack { display: flex; flex-direction: column; gap: .4rem; align-self: flex-start; width: min(420px, 90%); }
+  .eco-card {
+    background: var(--paper);
+    border: 1px solid #e2eade;
+    border-left: 6px solid var(--band-amber);
+    border-radius: 8px;
+    padding: .55rem .75rem;
+    font-size: .87rem;
+  }
+  .eco-card.green { border-left-color: var(--band-green); }
+  .eco-card.amber { border-left-color: var(--band-amber); }
+  .eco-card.red   { border-left-color: var(--band-red); }
+  .eco-card .score { float: right; font-weight: 700; color: var(--ink-soft); }
+  .eco-card .sub { color: var(--ink-soft); font-size: .8rem; }
+  .eco-card .card-link {
+    display: inline-block; margin-top: .4rem; font-size: .8rem; font-weight: 600;
+    color: var(--leaf); text-decoration: none; border-bottom: 1px solid currentColor;
+  }
+  .eco-card .card-link:hover { color: var(--ink); }
+
+  form#composer {
+    display: flex;
+    gap: .5rem;
+    padding: .8rem 1.25rem 1rem;
+    border-top: 1px solid #dde6da;
+    background: var(--field);
+  }
+  #composer input {
+    flex: 1;
+    border: 1.5px solid #cfdccb;
+    border-radius: 999px;
+    padding: .6rem 1rem;
+    font-size: .95rem;
+    background: var(--paper);
+  }
+  #composer input:focus-visible { outline: 2px solid var(--leaf); border-color: var(--leaf); }
+  #composer button {
+    border: none;
+    border-radius: 999px;
+    background: var(--leaf);
+    color: #fff;
+    padding: .6rem 1.1rem;
+    font-size: .95rem;
+    cursor: pointer;
+  }
+  #composer button:disabled, #composer input:disabled { opacity: .5; cursor: not-allowed; }
+  #locate {
+    background: transparent;
+    border: 1.5px solid #cfdccb;
+    color: var(--ink-soft);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="handover-banner" role="status" aria-live="polite">
+    🤝 A human travel advisor has your full conversation and is taking over from here.
+  </div>
+  <header>
+    <h1>Eco-Travel Advisor 🌿</h1>
+    <p>Greener trips, honestly ranked — certified stays, low-carbon routes, community-positive experiences.</p>
+    <button type="button" id="dl-transcript" title="Download the conversation as JSON">⬇ transcript (JSON)</button>
+  </header>
+
+  <div id="messages" role="log" aria-live="polite" aria-label="Conversation"></div>
+
+  <form id="composer">
+    <button type="button" id="locate" title="Share my location" aria-label="Share my location">📍</button>
+    <input id="input" type="text" placeholder="Where shall we go, lightly?" autocomplete="off" aria-label="Message" />
+    <button type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+// Bot URL comes from a global so the ngrok/Colab flow sets just one variable;
+// defaults to the Compose-exposed port locally.
+const RASA = (window.RASA_URL || "http://localhost:5005") + "/webhooks/rest/webhook";
+// per-tab session id so slots persist across messages
+const SENDER = "web-" + Math.random().toString(36).slice(2, 10);
+
+const messagesEl = document.getElementById("messages");
+const inputEl = document.getElementById("input");
+const formEl = document.getElementById("composer");
+
+// Structured transcript: user turns, bot text, buttons offered, card payloads.
+// Handed to CS on escalation and saved by the download button for debugging.
+const transcript = [];
+function log(entry) {
+  entry.ts = Date.now();
+  transcript.push(entry);
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+}
+function scroll() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+// Wipe all chip groups whenever the traveller sends anything (typed or tapped):
+// a button only applies to the turn that offered it, so leftover chips are dead.
+function clearChips() {
+  messagesEl.querySelectorAll(".chips").forEach((c) => c.remove());
+}
+
+function addBubble(who, text) {
+  messagesEl.appendChild(el("div", "msg " + who, text));
+  scroll();
+}
+
+// Chips from the bot's buttons: a click sends the payload but logs the readable
+// title. The offered set is also logged so CS can see (in debug) the options
+// shown at each step.
+function addChips(buttons) {
+  log({ kind: "buttons_offered", buttons: buttons.map((b) => ({ title: b.title, payload: b.payload })) });
+  const wrap = el("div", "chips");
+  buttons.forEach((b) => {
+    const btn = el("button", null, b.title);
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      wrap.remove();
+      send(b.payload, b.title);
+    });
+    wrap.appendChild(btn);
+  });
+  messagesEl.appendChild(wrap);
+  scroll();
+}
+
+// Native date picker for depart/return. The date is sent as the message itself
+// (ISO YYYY-MM-DD) for the validator to parse; the wrapper carries the "chips"
+// class so it gets cleared like everything else.
+let lastDepartDate = null; // so the return picker can't precede departure
+function addDatePicker(custom) {
+  const isReturn = custom.field === "return";
+  const today = new Date().toISOString().slice(0, 10);
+  const wrap = el("div", "chips datepick");
+  const input = document.createElement("input");
+  input.type = "date";
+  input.className = "date-input";
+  // departure: no past dates; return: day after departure at the earliest
+  if (isReturn && lastDepartDate) {
+    const d = new Date(lastDepartDate);
+    d.setDate(d.getDate() + 1);
+    input.min = d.toISOString().slice(0, 10);
+  } else {
+    input.min = today;
+  }
+  input.setAttribute("aria-label", (isReturn ? "Return" : "Departure") + " date");
+  const go = el("button", null, "📅 Use this date");
+  go.type = "button";
+  go.addEventListener("click", () => {
+    if (!input.value) { input.focus(); return; }
+    if (!isReturn) lastDepartDate = input.value; // for the return picker's min
+    wrap.remove();
+    send(input.value, "📅 " + input.value);
+  });
+  wrap.appendChild(input);
+  wrap.appendChild(go);
+  messagesEl.appendChild(wrap);
+  scroll();
+}
+
+// Structured payloads -> colour-coded cards. Same data the text reply
+// summarises, made visual.
+function addCards(custom) {
+  const stack = el("div", "card-stack");
+  const items =
+    custom.options || custom.hotels || custom.programmes || custom.experiences || [];
+  items.forEach((o) => {
+    const card = el("div", "eco-card " + (o.carbon_band || ""));
+    if (o.eco_rank !== undefined) card.appendChild(el("span", "score", o.eco_rank + "/100"));
+    if (o.eco_score !== undefined && o.eco_rank === undefined)
+      card.appendChild(el("span", "score", o.eco_score));
+    // label/name, falling back to the capitalised transport mode so the
+    // lighter comparison cards aren't blank
+    const titleText = o.label || o.name ||
+      (o.transport_mode ? o.transport_mode.charAt(0).toUpperCase() + o.transport_mode.slice(1) : "");
+    card.appendChild(el("strong", null, titleText));
+    const subBits = [];
+    if (o.kg_co2e !== undefined && o.kg_co2e !== null) subBits.push(`${o.kg_co2e} kg CO₂e`);
+    if (o.price_eur) subBits.push(`€${o.price_eur}`);
+    if (o.price_per_night_eur) subBits.push(`€${o.price_per_night_eur}/night`);
+    if (o.nights && o.total_eur) subBits.push(`${o.nights} nights = €${o.total_eur}`);
+    if (o.price_per_tonne_eur) subBits.push(`€${o.price_per_tonne_eur}/tonne`);
+    if (o.certifications && o.certifications.length) subBits.push(o.certifications.join(", "));
+    if (o.summary) subBits.push(o.summary);
+    if (subBits.length) {
+      card.appendChild(el("div", "sub", subBits.join(" · ")));
+    }
+    // deep link to book/find the thing; new tab so the chat isn't lost
+    if (o.url) {
+      const a = el("a", "card-link", "↗ " + (o.cta || "Open"));
+      a.href = o.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      card.appendChild(a);
+    }
+    stack.appendChild(card);
+  });
+  if (stack.children.length) { messagesEl.appendChild(stack); scroll(); }
+}
+
+function handleBotMessages(list) {
+  list.forEach((m) => {
+    if (m.text) { addBubble("bot", m.text); log({ kind: "bot", text: m.text }); }
+    if (m.buttons && m.buttons.length) addChips(m.buttons);
+    if (m.custom) {
+      if (m.custom.type === "handover") {
+        log({ kind: "system", text: "— handover to human advisor —" });
+        // hand off to the live-support relay; composer stays open for the human
+        enterLiveSupport();
+      } else if (m.custom.type === "date_picker") {
+        addDatePicker(m.custom);
+      } else {
+        log({ kind: "cards", card_type: m.custom.type, payload: m.custom });
+        addCards(m.custom);
+      }
+    }
+  });
+}
+
+let pendingMeta = null; // GPS-resolved metadata to ride along on the next send
+
+// ---- live support mode ------------------------------------------------------
+// After handover, the composer routes to the relay and we poll the advisor's
+// replies every 2s.
+const SUPPORT = window.SUPPORT_URL || "http://localhost:5056";
+let liveMode = false;
+let liveCursor = -1;
+let liveTimer = null;
+
+function enterLiveSupport() {
+  if (liveMode) return;
+  liveMode = true;
+  document.getElementById("handover-banner").classList.add("active");
+  inputEl.placeholder = "You're chatting with a human advisor now…";
+  // give CS the full transcript up front, not just the slot summary
+  pushTranscript();
+  liveTimer = setInterval(pollLive, 2000);
+}
+
+async function pushTranscript() {
+  try {
+    await fetch(`${SUPPORT}/transcript`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation_id: SENDER, transcript }),
+    });
+  } catch (_) { /* relay can still catch up via the action-server packet */ }
+}
+
+async function pollLive() {
+  try {
+    const r = await fetch(`${SUPPORT}/messages/${SENDER}?since=${liveCursor}`);
+    const data = await r.json();
+    data.messages.forEach((m) => {
+      liveCursor = Math.max(liveCursor, m.seq);
+      // skip my own turns, render only the rest
+      if (m.who === "agent") { addBubble("bot", "👤 " + m.text); log({ kind: "agent", text: m.text }); }
+      if (m.who === "system") { addBubble("bot", m.text); log({ kind: "system", text: m.text }); }
+    });
+    if (data.status === "closed") exitLiveSupport();
+  } catch (_) { /* transient poll failures stay silent */ }
+}
+
+function exitLiveSupport() {
+  liveMode = false;
+  clearInterval(liveTimer);
+  document.getElementById("handover-banner").classList.remove("active");
+  inputEl.placeholder = "Where shall we go, lightly?";
+  // session closed: offer ways back into the bot so the user isn't stuck on a
+  // dead-end message. Bot's unpaused now, so these route straight to Rasa.
+  addChips([
+    { title: "🧳 Plan a trip", payload: "/plan_trip" },
+    { title: "🚆 Compare transport", payload: "/ask_transport_options" },
+    { title: "🏨 Eco hotels", payload: "/ask_eco_hotels" },
+    { title: "🌱 Offset programmes", payload: "/ask_offset_programmes" },
+  ]);
+}
+
+async function sendLive(text) {
+  addBubble("user", text);
+  log({ kind: "user", text });
+  try {
+    await fetch(`${SUPPORT}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation_id: SENDER, who: "user", text }),
+    });
+    pushTranscript(); // keep the CS copy current
+  } catch (e) {
+    addBubble("bot", "I couldn't reach the support service at " + SUPPORT + ".");
+  }
+}
+
+async function send(payload, displayText) {
+  clearChips();
+  // live mode bypasses Rasa entirely — the human owns this thread
+  if (liveMode) return sendLive(displayText ?? payload);
+  const shown = displayText ?? payload;
+  addBubble("user", shown);
+  log({ kind: "user", text: shown, payload });
+  const typing = el("div", "typing", "advisor is thinking…");
+  messagesEl.appendChild(typing); scroll();
+  try {
+    const body = { sender: SENDER, message: payload };
+    if (pendingMeta) { body.metadata = pendingMeta; pendingMeta = null; }
+    const r = await fetch(RASA, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    typing.remove();
+    handleBotMessages(await r.json());
+  } catch (e) {
+    typing.remove();
+    // tell the user how to fix it, not just that it broke
+    addBubble("bot",
+      "I couldn't reach the bot server at " + RASA +
+      ". Check the server is running and that window.RASA_URL points to it.");
+  }
+}
+
+formEl.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = "";
+  send(text);
+});
+
+// Location share: resolve coords to a city name in-browser (data minimisation —
+// raw GPS never leaves the device) and send a /share_location turn.
+document.getElementById("locate").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    addBubble("bot", "Location isn't available in this browser — just type your city.");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    let city = null;
+    try {
+      const key = window.OPENCAGE_KEY || "";
+      if (key) {
+        const r = await fetch(
+          `https://api.opencagedata.com/geocode/v1/json?q=${pos.coords.latitude}+${pos.coords.longitude}&key=${key}&no_annotations=1`);
+        const j = await r.json();
+        city = j.results?.[0]?.components?.city || j.results?.[0]?.components?.town || null;
+      }
+    } catch (_) { /* fail quietly — typing still works */ }
+    if (city) {
+      // Send the city AS the message so the form fills origin via from_text.
+      // Rasa's REST channel doesn't forward metadata to the action server, so
+      // city-in-metadata failed silently — the message text is the reliable path.
+      send(city, `📍 I'm in ${city}`);
+    } else {
+      addBubble("bot", "I couldn't pin your city automatically — just type where you're starting from.");
+    }
+  }, () => addBubble("bot", "I couldn't get your location — typing your city works just as well."));
+});
+
+// download the full structured transcript as JSON — the file to share for debugging
+document.getElementById("dl-transcript").addEventListener("click", () => {
+  const blob = new Blob(
+    [JSON.stringify({ conversation_id: SENDER, exported_at: new Date().toISOString(), transcript }, null, 2)],
+    { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `eco-transcript-${SENDER}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// open with the greeting so the page never starts empty
+send("/greet", "👋");
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Efficient Cookstoves Programme, Kenya",
+    "registry": "Gold Standard",
+    "price_per_tonne_eur": 18,
+    "summary": "Replaces open-fire cooking with efficient stoves, cutting wood demand and indoor air pollution."
+  },
+  {
+    "name": "Wind Power Bundle, Tamil Nadu",
+    "registry": "Verra (VCS)",
+    "price_per_tonne_eur": 12,
+    "summary": "Grid-connected wind generation displacing coal-fired electricity in southern India."
+  },
+  {
+    "name": "Peatland Restoration, Scotland",
+    "registry": "Peatland Code",
+    "price_per_tonne_eur": 25,
+    "summary": "Re-wets degraded peat bogs, locking carbon in and restoring rare habitat."
+  },
+  {
+    "name": "Mangrove Restoration, Sundarbans",
+    "registry": "Verra (VCS)",
+    "price_per_tonne_eur": 22,
+    "summary": "Replants coastal mangroves that store 'blue carbon' and shield communities from storm surges."
+  },
+  {
+    "name": "Safe-Water Boreholes, Malawi",
+    "registry": "Gold Standard",
+    "price_per_tonne_eur": 16,
+    "summary": "Repairs boreholes so households no longer boil water over wood fires, avoiding deforestation and emissions."
+  },
+  {
+    "name": "Woodland Creation, Wales",
+    "registry": "Woodland Carbon Code",
+    "price_per_tonne_eur": 30,
+    "summary": "Native broadleaf planting on degraded land, independently verified for long-term carbon removal."
+  }
+]

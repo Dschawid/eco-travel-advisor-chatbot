@@ -1,0 +1,257 @@
+# Intents, slots, the trip-intake form and every canned response in one place.
+
+version: "3.1"
+
+intents:
+  - greet
+  - goodbye
+  - affirm
+  - deny
+  - plan_trip
+  - inform
+  - ask_carbon_footprint
+  - ask_eco_hotels
+  - ask_transport_options
+  - ask_offset_programmes
+  - ask_cultural_experiences
+  - request_human_advisor
+  - share_location
+  - ask_sustainability_explainer
+  - bot_challenge
+  - nlu_fallback
+
+entities:
+  - destination
+  - origin
+  - travel_date
+  - budget
+  - sustainability_level
+  - transport_mode
+
+slots:
+  # one slot per trip parameter so users can answer in any order; the form asks only for what's missing
+  destination:
+    type: text
+    influence_conversation: true
+    mappings:
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: destination
+  origin:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: origin
+  travel_date:
+    type: text
+    influence_conversation: false
+    mappings:
+      # free text, later validated into a concrete ISO date
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: travel_date
+  return_date:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: return_date
+  budget:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: from_entity
+        entity: budget
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: budget
+  sustainability_level:
+    type: categorical
+    values:
+      - strict
+      - balanced
+      - flexible
+    influence_conversation: true
+    mappings:
+      - type: from_entity
+        entity: sustainability_level
+      - type: from_text
+        conditions:
+          - active_loop: trip_intake_form
+            requested_slot: sustainability_level
+  # counts failed-understanding attempts so the clarification flow knows when to escalate
+  fallback_attempts:
+    type: float
+    initial_value: 0
+    influence_conversation: false
+    mappings:
+      - type: custom
+  # lets the frontend show the handover banner
+  handover_active:
+    type: bool
+    initial_value: false
+    influence_conversation: true
+    mappings:
+      - type: custom
+
+forms:
+  trip_intake_form:
+    required_slots:
+      - destination
+      - origin
+      - travel_date
+      - return_date
+      - budget
+      - sustainability_level
+
+responses:
+  utter_greet:
+    - text: >-
+        Hi, I'm your Eco-Travel Advisor 🌿 I'm here helping you plan trips that
+        tread lightly - greener stays, lower-carbon routes and experiences that
+        give back to local communities. Pick an option below, or just tell me
+        where you'd like to go.
+      buttons:
+        - title: "🧳 Plan an eco-trip"
+          payload: "/plan_trip"
+        - title: "🚆 Compare transport"
+          payload: "/ask_transport_options"
+        - title: "🏨 Find eco hotels"
+          payload: "/ask_eco_hotels"
+        - title: "🤝 Talk to a human"
+          payload: "/request_human_advisor"
+
+  utter_goodbye:
+    - text: "Safe and sustainable travels! I'm here whenever you're planning your next trip. 🌍"
+
+  utter_iamabot:
+    - text: >-
+        I'm an AI travel assistant built on Rasa - not a human. If you'd prefer
+        speaking with one of our human travel advisors, just say so and I'm
+        connecting you with full context.
+
+  utter_ask_destination:
+    - text: "Where would you like to travel to? Type any city, or pick one:"
+      buttons:
+        - title: "Amsterdam"
+          payload: "Amsterdam"
+        - title: "Lisbon"
+          payload: "Lisbon"
+        - title: "Copenhagen"
+          payload: "Copenhagen"
+
+  utter_ask_origin:
+    - text: >-
+        Where are you starting from? You can type a city or share your location
+        and I'm using it to work out the lowest-carbon routes.
+
+  utter_ask_travel_date:
+    - text: "When do you depart? Pick a date below (or type one like '15 July')."
+      custom:
+        type: date_picker
+        field: depart
+
+  utter_ask_return_date:
+    - text: "And your return date? Pick one below, or choose a one-way trip."
+      buttons:
+        - title: "🚫 No return (one-way)"
+          payload: "no return"
+      custom:
+        type: date_picker
+        field: return
+
+  utter_ask_budget:
+    - text: "What's your approximate budget for the whole trip?"
+      buttons:
+        - title: "Under €500"
+          payload: "under 500"
+        - title: "€500–€1500"
+          payload: "500-1500"
+        - title: "€1500+"
+          payload: "over 1500"
+
+  utter_ask_sustainability_level:
+    - text: >-
+        How strict do you want me to be about sustainability? This changes how
+        I'm weighting carbon impact against price when ranking your options.
+      buttons:
+        - title: "🌿 Strict - lowest carbon, always"
+          payload: "strict"
+        - title: "⚖️ Balanced - green but practical"
+          payload: "balanced"
+        - title: "💶 Flexible - budget comes first"
+          payload: "flexible"
+
+  utter_sustainability_explainer:
+    - text: >-
+        Quick transparency note: the carbon figures I'm showing come from the
+        Climatiq emission-factor database and are estimates, not certified
+        audits. Hotel eco-labels I'm citing (Green Key, EU Ecolabel, B Corp)
+        come from a curated dataset I'm keeping versioned - I'm never inventing
+        certifications, and when I'm unsure I'm saying so rather than
+        green-labelling something unverified.
+
+  utter_clarify_options:
+    - text: "I didn't quite catch that. Which of these is closest to what you're after?"
+      buttons:
+        - title: "Plan an eco-friendly trip"
+          payload: "/plan_trip"
+        - title: "Compare transport emissions"
+          payload: "/ask_transport_options"
+        - title: "Find certified green hotels"
+          payload: "/ask_eco_hotels"
+        - title: "Talk to a human advisor"
+          payload: "/request_human_advisor"
+
+  utter_handover_confirmed:
+    - text: >-
+        I'm connecting you with a human travel advisor now and passing along
+        everything we've discussed - destination, dates, budget and your
+        sustainability preferences - so you won't have to repeat yourself.
+        Expect a response within one working day. 🤝
+
+  utter_privacy_note:
+    - text: >-
+        On privacy: I'm only holding your trip details for this session, I'm
+        not storing your location after the conversation ends, and nothing is
+        shared with a human advisor unless you explicitly ask for a handover
+        (GDPR Art. 6(1)(a) consent basis).
+
+  utter_anything_else:
+    - text: "No problem. Anything else I can help with - hotels, transport, offsets, or local experiences?"
+      buttons:
+        - title: "Find green hotels"
+          payload: "/ask_eco_hotels"
+        - title: "Compare transport"
+          payload: "/ask_transport_options"
+        - title: "Offset programmes"
+          payload: "/ask_offset_programmes"
+        - title: "No, that's all"
+          payload: "/goodbye"
+
+actions:
+  - action_calculate_carbon
+  - action_fetch_eco_hotels
+  - action_fetch_transport_options
+  - action_fetch_offset_programmes
+  - action_fetch_cultural_experiences
+  - action_rank_recommendations
+  - action_human_handover
+  - action_default_fallback
+  - action_detect_location
+  - action_reset_trip_slots
+  - action_start_with_destination
+  # Rasa only runs the form's slot-validation action if it's declared here
+  - validate_trip_intake_form
+
+session_config:
+  session_expiration_time: 60
+  carry_over_slots_to_new_session: true

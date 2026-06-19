@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!--
+  frontend/index.html
+  I'm embedding Rasa Webchat (the script-embed path the brief calls the
+  simplest integration) and layering three custom behaviours on top:
+    1. colour-coded result cards driven by the carbon_band field my action
+       server returns in the `custom` payload,
+    2. a persistent handover banner that appears when a `handover` payload
+       arrives,
+    3. a Share-location button using the browser Geolocation API, geocoded
+       client-side via OpenCage before being posted as message metadata.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eco-Travel Advisor</title>
+  <style>
+    /* I'm theming around the sustainability identity: deep forest ink on a
+       pale moss field, with the traffic-light bands doing the data talking. */
+    :root {
+      --ink: #14321f;
+      --field: #eef3ec;
+      --leaf: #2e7d4f;
+      --band-green: #2e7d4f;
+      --band-amber: #c98a1b;
+      --band-red: #b3402e;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--field);
+      color: var(--ink);
+    }
+    header {
+      padding: 2.5rem 1.5rem 1.5rem;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
+    header p { margin: 0; opacity: .8; max-width: 46ch; }
+
+    /* Handover banner — hidden until the bot escalates. */
+    #handover-banner {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: .7rem 1rem;
+      text-align: center;
+      font-size: .95rem;
+      z-index: 9999;
+    }
+    #handover-banner.active { display: block; }
+
+    /* Traffic-light result cards rendered from custom payloads. */
+    .eco-card {
+      border-left: 6px solid var(--band-amber);
+      background: #fff;
+      border-radius: 8px;
+      padding: .6rem .8rem;
+      margin: .4rem 0;
+      box-shadow: 0 1px 3px rgba(20,50,31,.12);
+      font-size: .9rem;
+    }
+    .eco-card.green { border-left-color: var(--band-green); }
+    .eco-card.amber { border-left-color: var(--band-amber); }
+    .eco-card.red   { border-left-color: var(--band-red); }
+    .eco-card .score { float: right; font-weight: 600; }
+
+    #share-location {
+      margin: 1rem 1.5rem;
+      padding: .55rem 1rem;
+      border: none;
+      border-radius: 999px;
+      background: var(--leaf);
+      color: #fff;
+      cursor: pointer;
+      font-size: .9rem;
+    }
+    #share-location:focus-visible { outline: 3px solid var(--ink); }
+  </style>
+</head>
+<body>
+  <div id="handover-banner" role="status" aria-live="polite">
+    🤝 You're now connected to a human travel advisor — your full conversation
+    has been shared with them.
+  </div>
+
+  <header>
+    <h1>Eco-Travel Advisor 🌿</h1>
+    <p>
+      Plan trips that tread lightly — certified stays, low-carbon routes and
+      experiences that put money into local communities.
+    </p>
+    <button id="share-location" aria-label="Share my location with the advisor">
+      📍 Share my location
+    </button>
+  </header>
+
+  <div id="webchat"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/rasa-webchat@1.0.1/lib/index.js"></script>
+  <script>
+    // I'm keeping the GPS-resolved city here so it rides along as metadata
+    // on the next message instead of being sent as raw coordinates — the
+    // privacy section of my report explains this data-minimisation choice.
+    let resolvedCity = null;
+
+    document.getElementById("share-location").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        alert("Your browser doesn't support location sharing — just type your city instead.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        try {
+          // I'm reverse-geocoding via OpenCage (2,500 free requests/day).
+          const key = window.OPENCAGE_KEY || "";
+          const r = await fetch(
+            `https://api.opencagedata.com/geocode/v1/json?q=${latitude}+${longitude}&key=${key}&no_annotations=1`
+          );
+          const j = await r.json();
+          resolvedCity =
+            j.results?.[0]?.components?.city ||
+            j.results?.[0]?.components?.town || null;
+        } catch (e) {
+          resolvedCity = null; // I'm failing quietly — typing still works.
+        }
+        // I'm nudging the conversation forward with the share_location intent.
+        window.WebChat.send("/share_location", {
+          customData: { resolved_city: resolvedCity },
+        });
+      });
+    });
+
+    WebChat.default(
+      {
+        // I'm pointing at the Rasa server's socketio channel; in the Docker
+        // Compose setup this resolves to the rasa service on port 5005.
+        socketUrl: window.RASA_URL || "http://localhost:5005",
+        title: "Eco-Travel Advisor",
+        subtitle: "Greener trips, honestly ranked",
+        initPayload: "/greet",
+        showFullScreenButton: true,
+        params: { storage: "session" },
+
+        // I'm intercepting custom payloads here to render the colour-coded
+        // cards and to raise the handover banner the brief requires.
+        onSocketEvent: {
+          bot_uttered: (msg) => {
+            const custom = msg.custom || {};
+            if (custom.type === "handover") {
+              document.getElementById("handover-banner").classList.add("active");
+            }
+            if (custom.type === "ranked_results" || custom.type === "carbon_comparison") {
+              const host = document.createElement("div");
+              (custom.options || []).forEach((o) => {
+                const card = document.createElement("div");
+                card.className = `eco-card ${o.carbon_band || "amber"}`;
+                card.innerHTML =
+                  `<span class="score">${o.eco_rank ?? ""}</span>` +
+                  `<strong>${o.label || o.transport_mode}</strong><br>` +
+                  `${o.kg_co2e} kg CO₂e` +
+                  (o.price_eur ? ` · €${o.price_eur}` : "");
+                host.appendChild(card);
+              });
+              document.querySelector(".rw-messages-container")?.appendChild(host);
+            }
+          },
+        },
+      },
+      null
+    );
+  </script>
+</body>
+</html>

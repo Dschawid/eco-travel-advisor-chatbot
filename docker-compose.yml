@@ -1,0 +1,60 @@
+# Four services on one internal network: Rasa, the action server (internal only —
+# it holds the API keys), the live-support relay, and nginx serving the chat page.
+# API keys travel via .env, never an image layer.
+
+services:
+  rasa:
+    build:
+      context: .
+      dockerfile: Dockerfile.rasa
+    ports:
+      - "5005:5005"
+    volumes:
+      # override localhost endpoints with the service name for the internal network
+      - ./endpoints.docker.yml:/app/endpoints.yml:ro
+    depends_on:
+      - action-server
+    networks:
+      - eco-net
+
+  action-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.actions
+    env_file:
+      - .env
+    environment:
+      # handovers reach the relay by service name
+      - SUPPORT_RELAY_URL=http://support-relay:5056
+    # not published to the host — only Rasa needs 5055
+    expose:
+      - "5055"
+    networks:
+      - eco-net
+
+  support-relay:
+    build:
+      context: .
+      dockerfile: Dockerfile.support
+    # published: both browser pages (traveller + agent) poll it
+    ports:
+      - "5056:5056"
+    networks:
+      - eco-net
+
+  frontend:
+    image: nginx:alpine
+    environment:
+      # nginx injects this into the pages (sub_filter) — needed for 'share location'
+      - OPENCAGE_API_KEY=${OPENCAGE_API_KEY:-}
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/nginx-default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "3000:80"
+    networks:
+      - eco-net
+
+networks:
+  eco-net:
+    driver: bridge

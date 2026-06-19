@@ -1,0 +1,61 @@
+# Default DIET stack — CPU-friendly first; swap in DistilBERT only if latency stays under 3s.
+
+recipe: default.v1
+assistant_id: eco-travel-advisor
+language: en
+
+pipeline:
+  # spaCy gives downstream featurisers lemmas + POS signals
+  - name: SpacyNLP
+    model: en_core_web_md
+  - name: SpacyTokenizer
+  - name: SpacyFeaturizer
+  # sparse + dense features together beat either alone on small datasets (per the DIET paper)
+  - name: RegexFeaturizer
+  - name: LexicalSyntacticFeaturizer
+  - name: CountVectorsFeaturizer
+  - name: CountVectorsFeaturizer
+    analyzer: char_wb
+    min_ngram: 1
+    max_ngram: 4
+  # 100 epochs: enough for this dataset without overfitting, ~10min CPU train
+  - name: DIETClassifier
+    epochs: 100
+    constrain_similarities: true
+  # maps city mentions to canonical values so the action server skips fuzzy matching
+  - name: EntitySynonymMapper
+  - name: ResponseSelector
+    epochs: 100
+  # threshold 0.6: below this was usually a real misunderstanding in confusion-matrix
+  # runs, so trigger the two-stage clarification flow rather than guess.
+  - name: FallbackClassifier
+    threshold: 0.6
+    ambiguity_threshold: 0.1
+
+# --- Optional DistilBERT swap -------------------------------------------------
+# If deployed latency stays under 3s, replace SpacyNLP/SpacyTokenizer/SpacyFeaturizer above with:
+#
+#  - name: HFTransformersNLP
+#    model_name: distilbert
+#    model_weights: distilbert-base-uncased
+#  - name: LanguageModelTokenizer
+#  - name: LanguageModelFeaturizer
+# ------------------------------------------------------------------------------
+
+policies:
+  # deterministic, handles exact training-story paths first
+  - name: MemoizationPolicy
+  # RulePolicy drives fallback, form activation and FAQ one-shots — never leave these to ML
+  - name: RulePolicy
+    core_fallback_threshold: 0.4
+    core_fallback_action_name: action_default_fallback
+    enable_fallback_prediction: true
+  # flags turns where the intent doesn't fit the story so far — handy for edge-case testing
+  - name: UnexpecTEDIntentPolicy
+    max_history: 5
+    epochs: 100
+  # generalises beyond memorised stories for multi-turn flows where users jump between budget/dates
+  - name: TEDPolicy
+    max_history: 5
+    epochs: 100
+    constrain_similarities: true

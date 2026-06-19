@@ -1,0 +1,13 @@
+# Custom action server image — kept separate from Rasa so the two scale and
+# restart independently.
+FROM rasa/rasa-sdk:3.6.2
+
+WORKDIR /app
+COPY actions/ ./actions/
+
+USER root
+RUN pip install --no-cache-dir requests
+USER 1001
+
+EXPOSE 5055
+CMD ["start", "--actions", "actions"]

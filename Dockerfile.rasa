@@ -1,0 +1,19 @@
+# Rasa dialogue-engine image for docker-compose. Version pinned so model and
+# runtime don't drift; trained at build time so the container boots ready.
+# (Root Dockerfile is the all-in-one Spaces image; this is just the engine.)
+FROM rasa/rasa:3.6.20-full
+
+WORKDIR /app
+COPY config.yml domain.yml endpoints.yml credentials.yml ./
+COPY data/ ./data/
+
+USER root
+# spaCy model the pipeline depends on
+RUN python -m spacy download en_core_web_md
+USER 1001
+
+RUN rasa train --fixed-model-name eco-travel-advisor
+
+EXPOSE 5005
+# REST + socketio channels and CORS for the webchat frontend
+CMD ["run", "--enable-api", "--cors", "*", "--port", "5005"]

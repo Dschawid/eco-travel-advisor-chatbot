@@ -1,0 +1,39 @@
+# secrets and credentials
+.env
+.env.*
+!.env.example
+
+# trained models and rasa runtime cache
+models/
+.rasa/
+
+# python caches and virtualenvs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# test / evaluation output
+results/
+metrics/
+metrics_v2/
+metrics_v3/
+
+# debug captures
+convo_logs.json/
+
+# report and submission material
+docs/
+figures/
+
+# os / editor 
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+README-copy.md
+.dockerignore
+

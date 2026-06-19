@@ -1,0 +1,22 @@
+# nginx-default.conf.template — served by the compose `frontend` service.
+#
+# The official nginx image runs envsubst over files in /etc/nginx/templates/,
+# so ${OPENCAGE_API_KEY} below is replaced with the real key from the container
+# environment at startup. I'm using sub_filter to inject it into every HTML page
+# as window.OPENCAGE_KEY, which is exactly what serve.py / run_local.py do for
+# the other run modes — so the 'share location' geocoding works in Docker too.
+# ($uri is left untouched: the image only substitutes variables it knows about.)
+server {
+    listen       80;
+    server_name  localhost;
+    root   /usr/share/nginx/html;
+    index  index.html;
+
+    sub_filter '</head>' '<script>window.OPENCAGE_KEY="${OPENCAGE_API_KEY}";</script></head>';
+    sub_filter_once on;
+    sub_filter_types text/html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

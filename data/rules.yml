@@ -1,0 +1,106 @@
+# Deterministic behaviour lives in rules, not stories: fallbacks, form activation
+# and one-turn FAQ answers must not depend on what TEDPolicy generalises.
+
+version: "3.1"
+
+rules:
+  - rule: greet whenever the user greets
+    steps:
+      - intent: greet
+      - action: utter_greet
+
+  - rule: say goodbye whenever the user says goodbye
+    steps:
+      - intent: goodbye
+      - action: utter_goodbye
+
+  - rule: disclose bot identity on challenge
+    steps:
+      - intent: bot_challenge
+      - action: utter_iamabot
+
+  - rule: activate the trip intake form on a planning request
+    steps:
+      - intent: plan_trip
+      # clear any previous trip first so "plan another trip" actually restarts
+      # instead of re-submitting the already-filled form
+      - action: action_reset_trip_slots
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+
+  - rule: activate the trip intake form when a city is given cold
+    condition:
+      - active_loop: null
+    steps:
+      - intent: inform
+      # seed the typed city as destination (clearing any stale trip) before the form
+      # opens, so a bare "Munich" at the greeting doesn't leak into origin
+      - action: action_start_with_destination
+      - action: trip_intake_form
+      - active_loop: trip_intake_form
+
+  - rule: submit the form and rank recommendations
+    condition:
+      - active_loop: trip_intake_form
+    steps:
+      - action: trip_intake_form
+      - active_loop: null
+      - slot_was_set:
+          - requested_slot: null
+      - action: action_rank_recommendations
+
+  - rule: explain sustainability methodology on demand
+    steps:
+      - intent: ask_sustainability_explainer
+      - action: utter_sustainability_explainer
+
+  - rule: handle direct human handover request outside a form
+    condition:
+      - active_loop: null
+    steps:
+      - intent: request_human_advisor
+      - action: action_human_handover
+      - action: utter_handover_confirmed
+
+  - rule: handle a location share
+    steps:
+      - intent: share_location
+      - action: action_detect_location
+
+  # Two-stage clarification flow ------------------------------------------------
+  # custom action_default_fallback: first miss re-prompts with quick-reply buttons,
+  # second miss escalates to human handover with full context.
+  - rule: custom fallback handles low-confidence messages
+    steps:
+      - intent: nlu_fallback
+      - action: action_default_fallback
+
+  - rule: answer eco-hotel requests anytime
+    steps:
+      - intent: ask_eco_hotels
+      - action: action_fetch_eco_hotels
+
+  - rule: answer transport-option requests anytime
+    steps:
+      - intent: ask_transport_options
+      - action: action_fetch_transport_options
+
+  - rule: answer carbon-footprint requests anytime
+    steps:
+      - intent: ask_carbon_footprint
+      - action: action_calculate_carbon
+
+  - rule: answer offset-programme requests anytime
+    steps:
+      - intent: ask_offset_programmes
+      - action: action_fetch_offset_programmes
+
+  - rule: answer cultural-experience requests anytime
+    steps:
+      - intent: ask_cultural_experiences
+      - action: action_fetch_cultural_experiences
+
+  - rule: acknowledge goodbye after help
+    steps:
+      - intent: deny
+      - action: utter_anything_else

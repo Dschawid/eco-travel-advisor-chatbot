@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Mokum Boat Plastic Fishing Tour",
+    "city": "Amsterdam",
+    "price_eur": 30,
+    "summary": "Canal cruise where guests fish plastic from the water; proceeds fund local clean-up crews."
+  },
+  {
+    "name": "De Ceuvel Circular Community Visit",
+    "city": "Amsterdam",
+    "price_eur": 15,
+    "summary": "Guided tour of a regenerative urban village built on upcycled houseboats, led by residents."
+  },
+  {
+    "name": "Mouraria Community Cooking Workshop",
+    "city": "Lisbon",
+    "price_eur": 45,
+    "summary": "Cook with families in Lisbon's most multicultural quarter; fees go directly to the neighbourhood association."
+  },
+  {
+    "name": "Cozinha Popular da Mouraria Lunch",
+    "city": "Lisbon",
+    "price_eur": 12,
+    "summary": "Community canteen run by and for migrants and locals; your meal subsidises social meals in the area."
+  },
+  {
+    "name": "Christiania Green Workshop Walk",
+    "city": "Copenhagen",
+    "price_eur": 20,
+    "summary": "Resident-led tour of the freetown's self-built sustainable architecture and craft workshops."
+  },
+  {
+    "name": "Querstadtein Homeless-Led City Walk",
+    "city": "Berlin",
+    "price_eur": 18,
+    "summary": "Berlin seen through the eyes of someone who lived on its streets; the guides are paid a fair wage."
+  },
+  {
+    "name": "Prinzessinnengärten Urban Farm Visit",
+    "city": "Berlin",
+    "price_eur": 10,
+    "summary": "Volunteer-run community garden tour on a former wasteland; supports local food-growing and education."
+  },
+  {
+    "name": "Shades Tours Homeless-Led Social Walk",
+    "city": "Vienna",
+    "price_eur": 17,
+    "summary": "A guided walk on homelessness and social work in Vienna, led by people with lived experience."
+  },
+  {
+    "name": "Pragulic — Prague Through the Eyes of the Homeless",
+    "city": "Prague",
+    "price_eur": 15,
+    "summary": "Award-winning social enterprise tour guided by formerly homeless Praguers; profits fund their reintegration."
+  },
+  {
+    "name": "Unseen Tours Neighbourhood Walk",
+    "city": "London",
+    "price_eur": 18,
+    "summary": "Off-beat London stories told by homeless and vulnerably-housed guides who keep the majority of the fee."
+  },
+  {
+    "name": "The Worst Tours — Architect-Led Social Walk",
+    "city": "Porto",
+    "price_eur": 10,
+    "summary": "Unemployed architects walk you through Porto's housing, crisis and resistance; pay-what-you-can."
+  },
+  {
+    "name": "Belleville Solidarity & Street-Art Walk",
+    "city": "Paris",
+    "price_eur": 20,
+    "summary": "Migrant-led walk through Belleville's murals and community kitchens; supports neighbourhood associations."
+  },
+  {
+    "name": "Raval Cooperative Food & Migration Tour",
+    "city": "Barcelona",
+    "price_eur": 30,
+    "summary": "Taste your way through El Raval with a worker cooperative; proceeds support migrant-run food projects."
+  },
+  {
+    "name": "Lavapiés Multicultural Food Walk",
+    "city": "Madrid",
+    "price_eur": 28,
+    "summary": "Family-run shops and community spaces of Madrid's most diverse barrio, guided by local residents."
+  },
+  {
+    "name": "Reffen Street-Food Sustainability Tour",
+    "city": "Copenhagen",
+    "price_eur": 25,
+    "summary": "Tasting tour of a zero-waste street-food market on a reclaimed industrial harbour, led by the vendors."
+  },
+  {
+    "name": "Söder Reuse & Repair Craft Walk",
+    "city": "Stockholm",
+    "price_eur": 22,
+    "summary": "Visit Södermalm's repair cafés and second-hand collectives with a guide from the circular-economy scene."
+  }
+]
